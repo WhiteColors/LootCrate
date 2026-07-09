@@ -1,7 +1,7 @@
 package lootcrate.managers;
 
 import lootcrate.LootCrate;
-import lootcrate.commands.LootCrateCommand;
+import lootcrate.commands.CrateCommandController;
 import lootcrate.commands.MessageCommand;
 import lootcrate.commands.MetaCommand;
 import org.bukkit.command.Command;
@@ -14,35 +14,60 @@ import java.util.List;
 public class CommandManager extends BasicManager implements CommandExecutor, TabCompleter {
     private final MessageManager messageManager;
     private final CrateManager crateManager;
-    private final LocationManager locationManager;
+    private final CrateRepository crateRepository;
+    private CrateCommandController lootcrateController;
+    private MessageCommand messageCommand;
+    private MetaCommand metaCommand;
 
-    public CommandManager(LootCrate plugin, MessageManager messageManager, CrateManager crateManager, LocationManager locationManager) {
+    public CommandManager(LootCrate plugin, MessageManager messageManager, CrateManager crateManager, CrateRepository crateRepository) {
         super(plugin);
         this.messageManager = messageManager;
         this.crateManager = crateManager;
-        this.locationManager = locationManager;
+        this.crateRepository = crateRepository;
+    }
+
+    /**
+     * Created lazily on first use so all managers are guaranteed to be enabled,
+     * then reused for every execution and tab-complete keystroke.
+     */
+    private CrateCommandController lootcrateController() {
+        if (lootcrateController == null)
+            lootcrateController = new CrateCommandController(this.getPlugin());
+        return lootcrateController;
+    }
+
+    private MessageCommand messageCommand() {
+        if (messageCommand == null)
+            messageCommand = new MessageCommand(this.getPlugin());
+        return messageCommand;
+    }
+
+    private MetaCommand metaCommand() {
+        if (metaCommand == null)
+            metaCommand = new MetaCommand(this.getPlugin());
+        return metaCommand;
     }
 
     @Override
     public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
 
         if (cmd.getName().equalsIgnoreCase("message"))
-            new MessageCommand(this.getPlugin(), args, sender).executeCommand();
+            messageCommand().execute(sender, args);
         if (cmd.getName().equalsIgnoreCase("lootcrate"))
-            new LootCrateCommand(this.getPlugin(), args, sender).executeCommand();
+            lootcrateController().execute(sender, args);
         if (cmd.getName().equalsIgnoreCase("meta"))
-            new MetaCommand(this.getPlugin(), args, sender).executeCommand();
+            metaCommand().execute(sender, args);
         return false;
     }
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command cmd, String alias, String[] args) {
         if (cmd.getName().equalsIgnoreCase("message"))
-            return new MessageCommand(this.getPlugin(), args, sender).runTabComplete();
+            return messageCommand().tabComplete(sender, args);
         if (cmd.getName().equalsIgnoreCase("lootcrate"))
-            return new LootCrateCommand(this.getPlugin(), args, sender).runTabComplete();
+            return lootcrateController().tabComplete(sender, args);
         if (cmd.getName().equalsIgnoreCase("meta"))
-            return new MetaCommand(this.getPlugin(), args, sender).runTabComplete();
+            return metaCommand().tabComplete(sender, args);
         return null;
     }
 
