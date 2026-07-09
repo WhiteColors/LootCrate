@@ -11,25 +11,27 @@ import org.bukkit.ChatColor;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
 public class CrateManager extends BasicManager {
 
-    private final CacheManager cacheManager;
+    private final CrateRepository cacheManager;
     private final MessageManager messageManager;
     private final OptionManager optionManager;
-    private final KeyCacheManager keyCacheManager;
+    private final KeyRepository keyCacheManager;
 
     /**
      * Constructor for CrateManager
      *
      * @param plugin An instance of the plugin
      */
-    public CrateManager(LootCrate plugin, CacheManager cacheManager, MessageManager messageManager, OptionManager optionManager, KeyCacheManager keyCacheManager) {
+    public CrateManager(LootCrate plugin, CrateRepository cacheManager, MessageManager messageManager, OptionManager optionManager, KeyRepository keyCacheManager) {
         super(plugin);
         this.cacheManager = cacheManager;
         this.messageManager = messageManager;
@@ -75,11 +77,16 @@ public class CrateManager extends BasicManager {
      * @see CrateItem#getMinAmount()
      */
     public int getRandomAmount(CrateItem item) {
-        if (item.getMaxAmount() < item.getMinAmount())
-            return 1;
-        if(item.getMaxAmount() == item.getMinAmount())
-            return item.getMinAmount();
-        return ThreadLocalRandom.current().nextInt(item.getMinAmount(), item.getMaxAmount() + 1);
+        // A misconfigured item (max < min, reachable via the creation wizard's independent
+        // min/max screens even though /lootcrate add validates it) used to silently fall
+        // back to a fixed 1 with no indication anything was wrong. Swapping the bounds
+        // instead still draws a random amount in the range the admin configured, whichever
+        // order they set the two values in.
+        int min = Math.min(item.getMinAmount(), item.getMaxAmount());
+        int max = Math.max(item.getMinAmount(), item.getMaxAmount());
+        if (min == max)
+            return min;
+        return ThreadLocalRandom.current().nextInt(min, max + 1);
     }
 
     /**
@@ -90,16 +97,15 @@ public class CrateManager extends BasicManager {
      */
     public void crateOpenEffects(Crate crate, Player p) {
         // play sound
-        if (crate.getOption(CrateOptionType.OPEN_SOUND).getValue() != null) {
-            if (crate.getOption(CrateOptionType.OPEN_SOUND).getValue().toString().equalsIgnoreCase("none"))
-                return;
-            if (SoundUtils.valueOf((String) crate.getOption(CrateOptionType.OPEN_SOUND).getValue()) == null)
-                return;
-            int soundVolume = 1;
-            if (crate.getOption(CrateOptionType.SOUND_VOLUME) != null)
-                soundVolume = (int) crate.getOption(CrateOptionType.SOUND_VOLUME).getValue();
-            SoundKey sound = SoundUtils.valueOf((String) crate.getOption(CrateOptionType.OPEN_SOUND).getValue());
-            SoundUtils.playSound(p, sound, soundVolume, 1);
+        Object openSound = crate.getOption(CrateOptionType.OPEN_SOUND).getValue();
+        if (openSound != null && !openSound.toString().equalsIgnoreCase("none")) {
+            SoundKey sound = SoundUtils.valueOf((String) openSound);
+            if (sound != null) {
+                int soundVolume = 1;
+                if (crate.getOption(CrateOptionType.SOUND_VOLUME) != null)
+                    soundVolume = ((Number) crate.getOption(CrateOptionType.SOUND_VOLUME).getValue()).intValue();
+                SoundUtils.playSound(p, sound, soundVolume, 1);
+            }
         }
 
         // get message, send it
@@ -123,8 +129,14 @@ public class CrateManager extends BasicManager {
         int rnd = this.getRandomAmount(crateItem);
 
         if (!crateItem.isDisplay()) {
-            for (int i = 0; i < rnd; i++)
-                p.getInventory().addItem(crateItem.getItem());
+            // clone(): crateItem.getItem() is the shared instance cached for this reward -
+            // handing it to addItem() N times would let Bukkit mutate the cached stack.
+            // Leftover items that don't fit are dropped at the player's feet instead of lost.
+            for (int i = 0; i < rnd; i++) {
+                Map<Integer, ItemStack> leftover = p.getInventory().addItem(crateItem.getItem().clone());
+                for (ItemStack notAdded : leftover.values())
+                    p.getWorld().dropItemNaturally(p.getLocation(), notAdded);
+            }
         }
 
         int i = 1;
@@ -136,14 +148,27 @@ public class CrateManager extends BasicManager {
                 Bukkit.dispatchCommand(this.getPlugin().getServer().getConsoleSender(), cmd
                         .replace("{player}", p.getName())
                         .replace("{amount}", rnd + "")
-                        .replace("{reward}", (crateItem.getItem().getItemMeta() != null && crateItem.getItem().getItemMeta().hasDisplayName())
-                                ? crateItem.getItem().getItemMeta().getDisplayName()
-                                : crateItem.getItem().getType().toString()
-                        )
+                        .replace("{reward}", sanitizeForCommand(
+                                (crateItem.getItem().getItemMeta() != null && crateItem.getItem().getItemMeta().hasDisplayName())
+                                        ? crateItem.getItem().getItemMeta().getDisplayName()
+                                        : crateItem.getItem().getType().toString()
+                        ))
                         .replace("{crate_name}", crateName)
                 );
         }
 
+    }
+
+    /**
+     * Reward commands are dispatched to the console with the item's display name spliced
+     * in via {reward} - the display name is fully admin-controllable (color codes, spaces,
+     * arbitrary text) and could otherwise carry extra whitespace/newlines/control characters
+     * into a console command template (e.g. a permission-grant command), effectively
+     * injecting unintended arguments. Strips color codes and control/line-break characters
+     * before substitution; does not restrict which characters a display name can contain.
+     */
+    private String sanitizeForCommand(String text) {
+        return ChatColor.stripColor(text).replaceAll("[\\p{Cntrl}]", "").trim();
     }
 
     public void addDefaultOptions(Crate crate) {
