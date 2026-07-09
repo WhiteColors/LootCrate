@@ -47,7 +47,7 @@ public class FileManager extends BasicManager {
         try {
             fileConfiguration.save(file);
         } catch (IOException e) {
-            e.printStackTrace();
+            getPlugin().getLogger().log(java.util.logging.Level.SEVERE, "Could not save file " + file.getName(), e);
         }
     }
 }

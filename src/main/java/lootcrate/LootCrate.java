@@ -3,13 +3,8 @@ package lootcrate;
 import lootcrate.core.ports.TaskScheduler;
 import lootcrate.core.ports.WorldLookup;
 import lootcrate.enums.*;
-import lootcrate.events.listeners.LootCrateInteractListener;
-import lootcrate.events.listeners.PlayerChatListener;
-import lootcrate.events.listeners.PlayerJoinListener;
-import lootcrate.events.listeners.custom.CrateAccessListener;
-import lootcrate.events.listeners.custom.CrateOpenListener;
-import lootcrate.events.listeners.custom.CrateViewListener;
-import lootcrate.gui.events.listeners.GUICloseListener;
+import lootcrate.events.listeners.CrateEventListener;
+import lootcrate.gui.builder.GuiClickDispatcher;
 import lootcrate.infra.bukkit.BukkitTaskScheduler;
 import lootcrate.infra.bukkit.BukkitWorldLookup;
 import lootcrate.managers.*;
@@ -28,15 +23,22 @@ import org.bukkit.scheduler.BukkitRunnable;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Level;
 
 public class LootCrate extends JavaPlugin {
     private Metrics metrics;
     private HologramManager holoManager;
 
-    private Map<Integer, Manager> managersMap;
+    /**
+     * LinkedHashMap keyed by concrete class: insertion order is iteration order,
+     * so enable()/disable() always run in the order managers are registered below
+     * (unlike a HashMap<Integer, Manager>, whose iteration order isn't part of its
+     * contract even though small integer keys happened to make it look stable).
+     */
+    private Map<Class<? extends Manager>, Manager> managersMap;
 
     @Override
     public void onEnable() {
@@ -46,26 +48,25 @@ public class LootCrate extends JavaPlugin {
         registerConfig();
         createManagersMap();
 
-        registerEvents(new LootCrateInteractListener(this), new CrateAccessListener(this), new CrateOpenListener(this),
-                new CrateViewListener(this), new GUICloseListener(this), new PlayerJoinListener(this),
-                new PlayerChatListener(this));
+        registerEvents(new CrateEventListener(this), new GuiClickDispatcher(this));
 
 
         toggleManagers(true);
 
         if(isHologramPluginDetected(HologramPlugin.DECENT_HOLOGRAMS))
         {
-            holoManager = new HologramManager(this, getManager(OptionManager.class), getManager(LocationManager.class));
+            holoManager = new HologramManager(this, getManager(OptionManager.class), getManager(CrateRepository.class));
             toggleManager(true, holoManager);
         }
 
         displayIntro();
         startReload();
 
-
-        //Temporary fix to stop loot crates not working on startup.
-
-        Bukkit.getScheduler().scheduleAsyncDelayedTask(this, new BukkitRunnable(){
+        // Some hologram plugins finish registering their API a few ticks after onEnable(),
+        // so a second reload catches crates/holograms created before that. Runs on the main
+        // thread (unlike the old async version) since reload() touches the crate cache and
+        // the Hologram API, neither of which is thread-safe.
+        new BukkitRunnable(){
 
             @Override
             public void run() {
@@ -78,12 +79,12 @@ public class LootCrate extends JavaPlugin {
                 }
             }
 
-        }, 80L);
+        }.runTaskLater(this, 80L);
     }
 
     private void createManagersMap() {
 
-        managersMap = new HashMap<>();
+        managersMap = new LinkedHashMap<>();
 
         WorldLookup worldLookup = new BukkitWorldLookup();
         TaskScheduler taskScheduler = new BukkitTaskScheduler(this);
@@ -92,34 +93,34 @@ public class LootCrate extends JavaPlugin {
         MessageManager messageManager = new MessageManager(this);
         FileManager fileManager = new FileManager(this);
         CustomizationManager customizationManager = new CustomizationManager(this);
-        CrateFileManager crateFileManager = new CrateFileManager(this);
-        CacheManager cacheManager = new CacheManager(this, crateFileManager);
-        KeyFileManager keyFileManager = new KeyFileManager(this);
-        KeyCacheManager keyCacheManager = new KeyCacheManager(this, keyFileManager, cacheManager, fileManager);
-        CrateManager crateManager = new CrateManager(this, cacheManager, messageManager, optionManager, keyCacheManager);
-        LocationManager locationManager = new LocationManager(this, fileManager, cacheManager, worldLookup);
+        CrateRepository crateRepository = new CrateRepository(this, fileManager, worldLookup);
+        KeyRepository keyRepository = new KeyRepository(this, crateRepository, fileManager);
+        CrateManager crateManager = new CrateManager(this, crateRepository, messageManager, optionManager, keyRepository);
         InventoryManager inventoryManager = new InventoryManager(this, messageManager);
-        CommandManager commandManager = new CommandManager(this, messageManager, crateManager, locationManager);
+        CommandManager commandManager = new CommandManager(this, messageManager, crateManager, crateRepository);
         ChatManager chatManager = new ChatManager(this, messageManager);
         CooldownManager cooldownManager = new CooldownManager(this, fileManager);
         UpdateManager updateManager = new UpdateManager(this, optionManager, taskScheduler);
 
-        managersMap.put(1, optionManager);
-        managersMap.put(2, updateManager);
-        managersMap.put(3, messageManager);
-        managersMap.put(4, fileManager);
-        managersMap.put(5, customizationManager);
-        managersMap.put(6, crateFileManager);
-        managersMap.put(7, cacheManager);
-        managersMap.put(8, crateManager);
-        managersMap.put(9, keyFileManager);
-        managersMap.put(10, keyCacheManager);
-        managersMap.put(11, locationManager);
-        managersMap.put(12, inventoryManager);
-        managersMap.put(13, commandManager);
-        managersMap.put(14, chatManager);
-        managersMap.put(15, cooldownManager);
+        // Insertion order below IS the enable() order (and the reverse is the
+        // disable() order, since toggleManagers() just iterates values()).
+        registerManager(optionManager);
+        registerManager(updateManager);
+        registerManager(messageManager);
+        registerManager(fileManager);
+        registerManager(customizationManager);
+        registerManager(crateRepository);
+        registerManager(crateManager);
+        registerManager(keyRepository);
+        registerManager(inventoryManager);
+        registerManager(commandManager);
+        registerManager(chatManager);
+        registerManager(cooldownManager);
 
+    }
+
+    private void registerManager(Manager manager) {
+        managersMap.put(manager.getClass(), manager);
     }
 
     @Override
@@ -186,21 +187,18 @@ public class LootCrate extends JavaPlugin {
             try {
                 config.save(configFile);
             } catch (Exception e) {
-                getLogger().severe("Error : Cannot save config file !");
-                e.printStackTrace();
+                getLogger().log(Level.SEVERE, "Error : Cannot save config file !", e);
             }
         }
     }
 
     public void reload() {
 
-        CacheManager cacheManager = getManager(CacheManager.class);
-        LocationManager locationManager = getManager(LocationManager.class);
-        KeyFileManager keyFileManager = getManager(KeyFileManager.class);
+        CrateRepository crateRepository = getManager(CrateRepository.class);
+        KeyRepository keyRepository = getManager(KeyRepository.class);
 
-        cacheManager.reload();
-        locationManager.reload();
-        keyFileManager.reload();
+        crateRepository.reload();
+        keyRepository.reloadFileHandle();
 
         if (isHologramPluginDetected(HologramPlugin.DECENT_HOLOGRAMS))
             holoManager.reload();
@@ -210,7 +208,7 @@ public class LootCrate extends JavaPlugin {
     private void displayIntro() {
 
         UpdateManager updateManager = getManager(UpdateManager.class);
-        CacheManager cacheManager = getManager(CacheManager.class);
+        CrateRepository crateRepository = getManager(CrateRepository.class);
 
         Bukkit.getConsoleSender().sendMessage("");
         Bukkit.getConsoleSender().sendMessage("");
@@ -219,11 +217,11 @@ public class LootCrate extends JavaPlugin {
         Bukkit.getConsoleSender().sendMessage("");
         Bukkit.getConsoleSender().sendMessage(ChatColor.DARK_GRAY + "Running " + ChatColor.YELLOW
                 + this.getServer().getName() + " v" + this.getServer().getBukkitVersion() + ChatColor.DARK_GRAY + ".");
-        if (updateManager.checkForUpdates())
+        if (updateManager.isUpdateAvailable())
             Bukkit.getConsoleSender().sendMessage(ChatColor.RED + "Update Available (v" + updateManager.getNewVersion()
                     + "). Download here: " + updateManager.getResourceURL() + ChatColor.DARK_GRAY + ".");
         Bukkit.getConsoleSender().sendMessage(ChatColor.DARK_GRAY + "Loaded " + ChatColor.YELLOW
-                + cacheManager.getCache().size() + ChatColor.DARK_GRAY + " crate(s).");
+                + crateRepository.getCache().size() + ChatColor.DARK_GRAY + " crate(s).");
         if (isHologramPluginDetected(HologramPlugin.DECENT_HOLOGRAMS))
             Bukkit.getConsoleSender().sendMessage(ChatColor.DARK_GRAY + "Detected " + ChatColor.YELLOW
                     + "DecentHolograms" + ChatColor.DARK_GRAY + ".");
@@ -264,14 +262,13 @@ public class LootCrate extends JavaPlugin {
     }
 
 
+    // managersMap is keyed by each manager's own concrete class (registerManager() uses
+    // manager.getClass()), and no Manager is ever subclassed in this project - so a direct
+    // map lookup is exactly equivalent to the old isInstance() linear scan, just O(1)
+    // instead of O(managers). Frames/listeners call this repeatedly per construction.
     @SuppressWarnings("unchecked")
     public <T extends Manager> T getManager(Class<T> clazz) {
-        for (Manager manager : managersMap.values()) {
-            if (clazz.isInstance(manager)) {
-                return (T) manager;
-            }
-        }
-        return null;
+        return (T) managersMap.get(clazz);
     }
 
     public HologramManager getHoloManager() {
