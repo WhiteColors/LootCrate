@@ -1,41 +1,34 @@
 package lootcrate.gui.frames.creation.items;
 
 import lootcrate.LootCrate;
-import lootcrate.gui.events.custom.GUIItemClickEvent;
-import lootcrate.gui.frames.types.BaseFrame;
-import lootcrate.gui.frames.types.InputAllowed;
+import lootcrate.gui.builder.DynamicFrame;
 import lootcrate.gui.items.GUIItem;
 import lootcrate.objects.Crate;
 import lootcrate.objects.CrateItem;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.Listener;
-import org.bukkit.inventory.ItemStack;
+import org.bukkit.event.inventory.InventoryClickEvent;
 
-public class CrateItemCreationMaterialFrame extends BaseFrame implements Listener, InputAllowed {
-
-    private final LootCrate plugin;
+public class CrateItemCreationMaterialFrame extends DynamicFrame {
     private final Crate crate;
     private CrateItem crateItem;
     private final GUIItem saveItem;
     private final GUIItem resetItem;
 
     public CrateItemCreationMaterialFrame(LootCrate plugin, Player p, Crate crate, CrateItem item) {
-        super(plugin, p, "");
-
-        this.plugin = plugin;
+        // NOTE: preserves original behavior of BaseFrame being constructed with an empty
+        // title (the subclass's `this.title = ...` reassignment never affected the already
+        // created Inventory).
+        super(plugin, p, "", 45);
         this.crate = crate;
         this.crateItem = item;
-        this.title = ChatColor.GREEN + "" + crateItem.getId();
+        this.inputAllowed = true;
         this.resetItem = new GUIItem(21, Material.FIRE_CHARGE, ChatColor.RED + "Reset Item");
         this.saveItem = new GUIItem(25, Material.SLIME_BALL, ChatColor.GREEN + "Save Item");
 
         generateFrame();
         generateNavigation();
-        registerItems();
-        registerFrame();
     }
 
     @Override
@@ -44,13 +37,6 @@ public class CrateItemCreationMaterialFrame extends BaseFrame implements Listene
         fillItems();
         setRewardItem();
     }
-
-    @Override
-    public void unregisterFrame() {
-        GUIItemClickEvent.getHandlerList().unregister(this);
-    }
-
-
 
     private void fillItems()
     {
@@ -75,29 +61,20 @@ public class CrateItemCreationMaterialFrame extends BaseFrame implements Listene
 
     // events
 
-    @EventHandler
-    public void onGUIItemClick(GUIItemClickEvent e) {
-        if (!e.sameFrame(this))
-            return;
+    @Override
+    public void onItemClick(InventoryClickEvent e, GUIItem clicked) {
+        if (clicked == null) return;
 
-        Player p = e.getPlayer();
-        ItemStack item = e.getItem().getItemStack();
-
-        if(e.getItem() == resetItem)
+        if(clicked == resetItem)
         {
             crateItem.setItem(null);
             this.setItem(22, new GUIItem(22, Material.AIR));
         }
 
-        if(e.getItem() == saveItem)
+        if(clicked == saveItem)
         {
-            crateItem.setItem(inventory.getContents()[22]);
+            crateItem.setItem(getInventory().getContents()[22]);
         }
-
-    }
-
-    @Override
-    public void nextPage() {
 
     }
 

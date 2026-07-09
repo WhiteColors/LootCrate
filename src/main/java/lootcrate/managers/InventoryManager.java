@@ -6,10 +6,9 @@ import lootcrate.enums.CrateOptionType;
 import lootcrate.enums.Message;
 import lootcrate.enums.Placeholder;
 import lootcrate.enums.SortType;
-import lootcrate.gui.frames.types.Frame;
+import lootcrate.gui.builder.DynamicFrame;
 import lootcrate.objects.Crate;
 import lootcrate.objects.CrateItem;
-import lootcrate.objects.PlayerFrameMatch;
 import lootcrate.utils.InventoryUtils;
 import lootcrate.utils.ItemUtils;
 import org.bukkit.ChatColor;
@@ -23,7 +22,12 @@ import java.util.*;
 
 public class InventoryManager extends BasicManager {
 
-    private final List<PlayerFrameMatch> matches;
+    /**
+     * Tracks which DynamicFrame (by id) each player currently has open. A player only
+     * ever has one Dynamic GUI open at a time, so a single map entry per player fully
+     * replaces the old List<PlayerFrameMatch> (O(1) lookups instead of linear scans).
+     */
+    private final Map<UUID, Integer> openFrames;
     private final MessageManager messageManager;
     /**
      * Constructor for InventoryManager
@@ -33,7 +37,7 @@ public class InventoryManager extends BasicManager {
     public InventoryManager(LootCrate plugin, MessageManager messageManager) {
         super(plugin);
         this.messageManager = messageManager;
-        this.matches = new ArrayList<PlayerFrameMatch>();
+        this.openFrames = new HashMap<>();
     }
 
     /**
@@ -64,39 +68,21 @@ public class InventoryManager extends BasicManager {
     }
 
 
-    public void openFrame(Player p, Frame frame) {
-        PlayerFrameMatch match = new PlayerFrameMatch(p.getUniqueId(), frame.getId());
-        removeSimilar(match);
+    public void openFrame(Player p, DynamicFrame frame) {
+        openFrames.put(p.getUniqueId(), frame.getId());
         p.openInventory(frame.getInventory());
-        matches.add(match);
     }
 
-    public boolean contains(PlayerFrameMatch match) {
-        for(PlayerFrameMatch m : matches)
-            if(m.getUuid().equals(match.getUuid()) && m.getFrameid() == match.getFrameid()) return true;
-
-        return false;
+    public void closeFrame(Player p, DynamicFrame frame) {
+        Integer openFrameId = openFrames.get(p.getUniqueId());
+        if (openFrameId != null && openFrameId == frame.getId())
+            p.closeInventory();
+        openFrames.remove(p.getUniqueId());
     }
 
-    public boolean exists(PlayerFrameMatch match)
-    {
-        for(PlayerFrameMatch m : matches)
-            if(m.getUuid().equals(match.getUuid())) return true;
-
-        return false;
-    }
-
-    public void removeSimilar(PlayerFrameMatch match)
-    {
-        if(!exists(match)) return;
-        for(PlayerFrameMatch m : new ArrayList<PlayerFrameMatch>(matches))
-            if(m.getUuid().equals(match.getUuid())) matches.remove(m);
-    }
-
-    public void closeFrame(Player p, Frame frame) {
-        PlayerFrameMatch match = new PlayerFrameMatch(p.getUniqueId(), frame.getId());
-        if(contains(match)) p.closeInventory();
-        removeSimilar(match);
+    /** Called on player quit to drop their tracked frame (they can't have one open anymore). */
+    public void forgetPlayer(UUID uuid) {
+        openFrames.remove(uuid);
     }
 
     @Override

@@ -2,8 +2,7 @@ package lootcrate.gui.frames.animations;
 
 import lootcrate.LootCrate;
 import lootcrate.enums.CustomizationOption;
-import lootcrate.gui.events.custom.GUIItemClickEvent;
-import lootcrate.gui.frames.types.AnimatedFrame;
+import lootcrate.gui.builder.DynamicAnimatedFrame;
 import lootcrate.gui.items.GUIItem;
 import lootcrate.managers.CrateManager;
 import lootcrate.managers.CustomizationManager;
@@ -13,12 +12,9 @@ import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryClickEvent;
 
-public class CrateCSGOAnimationFrame extends AnimatedFrame implements Listener {
-
-    private final LootCrate plugin;
+public class CrateCSGOAnimationFrame extends DynamicAnimatedFrame {
     private final Crate crate;
     private final World originWorld;
     private long rewardSpeed = 3;
@@ -28,8 +24,6 @@ public class CrateCSGOAnimationFrame extends AnimatedFrame implements Listener {
 
     public CrateCSGOAnimationFrame(LootCrate plugin, Player p, Crate crate) {
         super(plugin, p, crate.getName());
-
-        this.plugin = plugin;
         this.crate = crate;
         this.originWorld = p.getWorld();
         this.customizationManager = plugin.getManager(CustomizationManager.class);
@@ -37,19 +31,12 @@ public class CrateCSGOAnimationFrame extends AnimatedFrame implements Listener {
         this.rewardSpeed = customizationManager.parseLong(CustomizationOption.CSGO_ANIMATION_SCROLL_SPEED);
 
         generateFrame();
-        registerItems();
-        registerFrame();
     }
 
     @Override
     public void generateFrame() {
         fillBackground(customizationManager.parseMaterial(CustomizationOption.CSGO_ANIMATION_BACKGROUND_MATERIAL), customizationManager.parseString(CustomizationOption.CSGO_ANIMATION_BACKGROUND_NAME), true);
         initLineup();
-    }
-
-    @Override
-    public void unregisterFrame() {
-        GUIItemClickEvent.getHandlerList().unregister(this);
     }
 
     /**
@@ -69,7 +56,7 @@ public class CrateCSGOAnimationFrame extends AnimatedFrame implements Listener {
                     giveRewards(getContents()[22].getCrateItem());
                 }
                 if (timeLeft == -3) {
-                    closeFrame(player, getAnimatedFrame());
+                    close();
                     Bukkit.getScheduler().cancelTask(taskID);
                 }
                 timeLeft--;
@@ -117,20 +104,8 @@ public class CrateCSGOAnimationFrame extends AnimatedFrame implements Listener {
         }
     }
 
-    @EventHandler
-    public void onGUIItemClick(GUIItemClickEvent e) {
-        if (!e.sameFrame(this))
-            return;
+    @Override
+    public void onItemClick(InventoryClickEvent e, GUIItem clicked) {
         e.setCancelled(true);
-    }
-
-    @Override
-    public void nextPage() {
-
-    }
-
-    @Override
-    public void previousPage() {
-
     }
 }

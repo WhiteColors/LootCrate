@@ -1,16 +1,11 @@
 package lootcrate.gui.items;
 
-import lootcrate.gui.events.custom.GUIItemClickEvent;
 import lootcrate.objects.CrateItem;
 import lootcrate.objects.CrateKey;
 import lootcrate.utils.ItemUtils;
-import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.enchantments.Enchantment;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.Listener;
-import org.bukkit.inventory.ItemFactory;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -20,7 +15,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.Callable;
 
-public class GUIItem implements Listener {
+public class GUIItem {
     private CrateItem crateItem;
     private ItemStack item;
     private int slot;
@@ -179,11 +174,13 @@ public class GUIItem implements Listener {
             item.removeEnchantment(Enchantment.MENDING);
     }
 
-    @EventHandler
-    public void onGUIClick(GUIItemClickEvent e) throws Exception {
-        if(this != e.getItem()) return;
+    /**
+     * Invokes this item's click handler directly. Replaces the old onGUIClick(GUIItemClickEvent)
+     * Bukkit event handler now that dispatch is centralized in GuiClickDispatcher rather than
+     * each GUIItem registering itself as a listener.
+     */
+    public void invokeClickHandler() throws Exception {
         if (function != null)
             function.call();
-        e.setCancelled(true);
     }
 }

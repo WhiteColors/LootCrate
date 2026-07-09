@@ -1,39 +1,29 @@
 package lootcrate.gui.frames.creation.items;
 
 import lootcrate.LootCrate;
-import lootcrate.gui.events.custom.GUIItemClickEvent;
-import lootcrate.gui.frames.types.ExtendedFrame;
+import lootcrate.gui.builder.DynamicFrame;
 import lootcrate.gui.items.GUIItem;
 import lootcrate.objects.Crate;
 import lootcrate.objects.CrateItem;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.Listener;
-import org.bukkit.inventory.ItemStack;
+import org.bukkit.event.inventory.InventoryClickEvent;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
-public class CrateItemCreationChanceFrame extends ExtendedFrame implements Listener {
-
-    private final LootCrate plugin;
+public class CrateItemCreationChanceFrame extends DynamicFrame {
     private final Crate crate;
     private CrateItem crateItem;
 
     public CrateItemCreationChanceFrame(LootCrate plugin, Player p, Crate crate, CrateItem item) {
-        super(plugin, p, "");
-
-        this.plugin = plugin;
+        super(plugin, p, "", 54);
         this.crate = crate;
         this.crateItem = item;
-        this.title = ChatColor.GREEN + "" + crateItem.getId();
 
         generateFrame();
         generateNavigation();
-        registerItems();
-        registerFrame();
     }
 
     @Override
@@ -42,13 +32,6 @@ public class CrateItemCreationChanceFrame extends ExtendedFrame implements Liste
         fillItems();
         fillInformation();
     }
-
-    @Override
-    public void unregisterFrame() {
-        GUIItemClickEvent.getHandlerList().unregister(this);
-    }
-
-
 
     private void fillItems()
     {
@@ -96,32 +79,25 @@ public class CrateItemCreationChanceFrame extends ExtendedFrame implements Liste
 
     // events
 
-    @EventHandler
-    public void onGUIItemClick(GUIItemClickEvent e) {
-        if (!e.sameFrame(this))
-            return;
-
-        Player p = e.getPlayer();
-        ItemStack item = e.getItem().getItemStack();
-
-        if(item.getType() == Material.LIME_STAINED_GLASS_PANE || item.getType() == Material.GREEN_STAINED_GLASS_PANE)
-        {
-            crateItem.setChance(round(crateItem.getChance() + getAmountFromItem(e.getItem()), 2));
-            fillInformation();
-        }
-
-        if(item.getType() == Material.PINK_STAINED_GLASS_PANE || item.getType() == Material.ORANGE_STAINED_GLASS_PANE)
-        {
-            if(crateItem.getChance() - getAmountFromItem(e.getItem()) < 0) return;
-            crateItem.setChance(round(crateItem.getChance() - getAmountFromItem(e.getItem()), 2));
-            fillInformation();
-        }
-
-
-    }
-
     @Override
-    public void nextPage() {
+    public void onItemClick(InventoryClickEvent e, GUIItem clicked) {
+        if (clicked == null) return;
+
+        Material type = clicked.getItemStack().getType();
+
+        if(type == Material.LIME_STAINED_GLASS_PANE || type == Material.GREEN_STAINED_GLASS_PANE)
+        {
+            crateItem.setChance(round(crateItem.getChance() + getAmountFromItem(clicked), 2));
+            fillInformation();
+        }
+
+        if(type == Material.PINK_STAINED_GLASS_PANE || type == Material.ORANGE_STAINED_GLASS_PANE)
+        {
+            if(crateItem.getChance() - getAmountFromItem(clicked) < 0) return;
+            crateItem.setChance(round(crateItem.getChance() - getAmountFromItem(clicked), 2));
+            fillInformation();
+        }
+
 
     }
 

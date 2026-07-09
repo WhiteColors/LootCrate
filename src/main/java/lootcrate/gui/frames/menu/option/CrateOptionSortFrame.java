@@ -3,40 +3,32 @@ package lootcrate.gui.frames.menu.option;
 import lootcrate.LootCrate;
 import lootcrate.enums.CrateOptionType;
 import lootcrate.enums.SortType;
-import lootcrate.gui.events.custom.GUIItemClickEvent;
-import lootcrate.gui.frames.types.BaseFrame;
+import lootcrate.gui.builder.DynamicFrame;
 import lootcrate.gui.items.GUIItem;
-import lootcrate.managers.CacheManager;
+import lootcrate.managers.CrateRepository;
 import lootcrate.managers.CustomizationManager;
 import lootcrate.objects.Crate;
 import lootcrate.objects.CrateOption;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.HashMap;
 import java.util.Map;
 
-public class CrateOptionSortFrame extends BaseFrame implements Listener {
-
-    private final LootCrate plugin;
+public class CrateOptionSortFrame extends DynamicFrame {
     private final Crate crate;
     private final Map<SortType, GUIItem> sortTypes;
 
     public CrateOptionSortFrame(LootCrate plugin, Player p, Crate crate) {
-        super(plugin, p, crate.getName());
-
-        this.plugin = plugin;
+        super(plugin, p, crate.getName(), 45);
         this.crate = crate;
         this.sortTypes = new HashMap<>();
 
-        registerFrame();
         generateFrame();
         generateNavigation();
-        registerItems();
     }
 
     @Override
@@ -45,11 +37,6 @@ public class CrateOptionSortFrame extends BaseFrame implements Listener {
         createOptions();
         fillOptions();
         setActiveStyle();
-    }
-
-    @Override
-    public void unregisterFrame() {
-        GUIItemClickEvent.getHandlerList().unregister(this);
     }
 
     // methods
@@ -120,12 +107,11 @@ public class CrateOptionSortFrame extends BaseFrame implements Listener {
 
     // events
 
-    @EventHandler
-    public void onGUIItemClick(GUIItemClickEvent e) {
-        if (!e.sameFrame(this))
-            return;
+    @Override
+    public void onItemClick(InventoryClickEvent e, GUIItem clicked) {
+        if (clicked == null) return;
 
-        GUIItem guiItem = e.getItem();
+        GUIItem guiItem = clicked;
         ItemStack item = guiItem.getItemStack();
         setInactive();
 
@@ -135,15 +121,10 @@ public class CrateOptionSortFrame extends BaseFrame implements Listener {
         {
             if(sortTypes.getItemStack().equals(guiItem.getItemStack().getType()))
                 crate.setOption(new CrateOption(CrateOptionType.SORT_TYPE, sortTypes.toString()));
-            plugin.getManager(CacheManager.class).update(crate);
+            plugin.getManager(CrateRepository.class).update(crate);
         }
         e.setCancelled(true);
 
-
-    }
-
-    @Override
-    public void nextPage() {
 
     }
 

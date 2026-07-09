@@ -1,34 +1,26 @@
 package lootcrate.gui.frames.creation.items;
 
 import lootcrate.LootCrate;
-import lootcrate.gui.events.custom.GUIItemClickEvent;
+import lootcrate.gui.builder.DynamicFrame;
 import lootcrate.gui.frames.menu.CrateFrame;
-import lootcrate.gui.frames.types.ExtendedFrame;
 import lootcrate.gui.items.GUIItem;
 import lootcrate.objects.Crate;
 import lootcrate.objects.CrateItem;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.ItemStack;
 
-public class CrateItemMainMenuFrame extends ExtendedFrame implements Listener {
-
-    private final LootCrate plugin;
+public class CrateItemMainMenuFrame extends DynamicFrame {
     private final Crate crate;
 
     public CrateItemMainMenuFrame(LootCrate plugin, Player p, Crate crate) {
-        super(plugin, p, ChatColor.GREEN + "Crate Items Menu");
-
-        this.plugin = plugin;
+        super(plugin, p, ChatColor.GREEN + "Crate Items Menu", 54);
         this.crate = crate;
 
         generateFrame();
         generateNavigation();
-        registerItems();
-        registerFrame();
     }
 
     @Override
@@ -36,13 +28,6 @@ public class CrateItemMainMenuFrame extends ExtendedFrame implements Listener {
         fillBackground(Material.WHITE_STAINED_GLASS_PANE);
         fillItems();
     }
-
-    @Override
-    public void unregisterFrame() {
-        GUIItemClickEvent.getHandlerList().unregister(this);
-    }
-
-
 
     private void fillItems()
     {
@@ -52,13 +37,12 @@ public class CrateItemMainMenuFrame extends ExtendedFrame implements Listener {
 
     // events
 
-    @EventHandler
-    public void onGUIItemClick(GUIItemClickEvent e) {
-        if (!e.sameFrame(this))
-            return;
+    @Override
+    public void onItemClick(InventoryClickEvent e, GUIItem clicked) {
+        if (clicked == null) return;
 
-        Player p = e.getPlayer();
-        ItemStack item = e.getItem().getItemStack();
+        Player p = (Player) e.getWhoClicked();
+        ItemStack item = clicked.getItemStack();
 
         if(item.getType() == Material.CHEST)
         {
@@ -73,11 +57,6 @@ public class CrateItemMainMenuFrame extends ExtendedFrame implements Listener {
             this.closeFrame(p, this);
             this.openFrame(p, new CrateItemCreationFrame(plugin, p, crate, new CrateItem()));
         }
-
-    }
-
-    @Override
-    public void nextPage() {
 
     }
 

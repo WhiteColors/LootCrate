@@ -1,50 +1,32 @@
 package lootcrate.gui.frames.creation.items;
 
 import lootcrate.LootCrate;
-import lootcrate.enums.CrateOptionType;
-import lootcrate.gui.events.custom.GUIItemClickEvent;
-import lootcrate.gui.frames.menu.option.CrateOptionMainMenuFrame;
-import lootcrate.gui.frames.types.ExtendedFrame;
+import lootcrate.gui.builder.DynamicFrame;
 import lootcrate.gui.items.GUIItem;
-import lootcrate.managers.CacheManager;
+import lootcrate.managers.CrateRepository;
 import lootcrate.objects.Crate;
 import lootcrate.objects.CrateItem;
-import lootcrate.objects.CrateOption;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.Listener;
-import org.bukkit.inventory.ItemStack;
+import org.bukkit.event.inventory.InventoryClickEvent;
 
-public class CrateItemCreationDisplayFrame extends ExtendedFrame implements Listener {
-
-    private final LootCrate plugin;
+public class CrateItemCreationDisplayFrame extends DynamicFrame {
     private final Crate crate;
     private CrateItem crateItem;
     public CrateItemCreationDisplayFrame(LootCrate plugin, Player p, Crate crate, CrateItem item) {
-        super(plugin, p, "");
-
-        this.plugin = plugin;
+        super(plugin, p, "", 54);
         this.crate = crate;
         this.crateItem = item;
-        this.title = ChatColor.GREEN + "" + crateItem.getId();
 
         generateFrame();
         generateNavigation();
-        registerItems();
-        registerFrame();
     }
 
     @Override
     public void generateFrame() {
         fillBackground(Material.WHITE_STAINED_GLASS_PANE);
         fillOptions();
-    }
-
-    @Override
-    public void unregisterFrame() {
-        GUIItemClickEvent.getHandlerList().unregister(this);
     }
 
     // methods
@@ -70,23 +52,19 @@ public class CrateItemCreationDisplayFrame extends ExtendedFrame implements List
 
     // events
 
-    @EventHandler
-    public void onGUIItemClick(GUIItemClickEvent e) {
-        if (!e.sameFrame(this))
-            return;
+    @Override
+    public void onItemClick(InventoryClickEvent e, GUIItem clicked) {
+        if (clicked == null) return;
 
-        Player p = e.getPlayer();
-        ItemStack item = e.getItem().getItemStack();
-
-        switch (item.getType()) {
+        switch (clicked.getItemStack().getType()) {
             case SLIME_BALL:
                 crateItem.setDisplay(true);
-                plugin.getManager(CacheManager.class).update(crate);
+                plugin.getManager(CrateRepository.class).update(crate);
                 fillOptions();
                 break;
             case FIRE_CHARGE:
                 crateItem.setDisplay(false);
-                plugin.getManager(CacheManager.class).update(crate);
+                plugin.getManager(CrateRepository.class).update(crate);
                 fillOptions();
                 break;
             default:
@@ -94,11 +72,6 @@ public class CrateItemCreationDisplayFrame extends ExtendedFrame implements List
         }
 
         e.setCancelled(true);
-    }
-
-    @Override
-    public void nextPage() {
-
     }
 
     @Override

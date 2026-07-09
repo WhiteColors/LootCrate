@@ -1,35 +1,29 @@
 package lootcrate.gui.frames.menu;
 
 import lootcrate.LootCrate;
-import lootcrate.gui.events.custom.GUIItemClickEvent;
-import lootcrate.gui.frames.menu.option.*;
-import lootcrate.gui.frames.types.BaseFrame;
+import lootcrate.gui.builder.DynamicFrame;
 import lootcrate.gui.items.GUIItem;
-import lootcrate.managers.LocationManager;
+import lootcrate.managers.CrateRepository;
 import lootcrate.objects.Crate;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
+import org.bukkit.event.inventory.InventoryClickEvent;
 
 import java.util.concurrent.Callable;
 
-public class CrateLocationFrame extends BaseFrame {
+public class CrateLocationFrame extends DynamicFrame {
     private final Player p;
-    private final LootCrate plugin;
     private final Crate crate;
 
     public CrateLocationFrame(LootCrate plugin, Player p, Crate crate) {
-        super(plugin, p, crate.getName());
-
-        this.plugin = plugin;
+        super(plugin, p, crate.getName(), 45);
         this.crate = crate;
         this.p = p;
 
-        registerFrame();
         generateFrame();
         generateNavigation();
-        registerItems();
     }
 
     @Override
@@ -39,19 +33,9 @@ public class CrateLocationFrame extends BaseFrame {
     }
 
     @Override
-    public void nextPage() {
-
-    }
-
-    @Override
     public void previousPage() {
         this.closeFrame(player, this);
         this.openFrame(player, new CrateFrame(plugin, player, crate));
-    }
-
-    @Override
-    public void unregisterFrame() {
-        GUIItemClickEvent.getHandlerList().unregister(this);
     }
 
     // methods
@@ -59,7 +43,7 @@ public class CrateLocationFrame extends BaseFrame {
 
     public void fillLocations() {
         int index = 0;
-        for (final Location l : plugin.getManager(LocationManager.class).getCrateLocations(crate)) {
+        for (final Location l : plugin.getManager(CrateRepository.class).getCrateLocations(crate)) {
             final GUIItem item = new GUIItem(index, l.getBlock().getType(),
                     ChatColor.GOLD + "" + l.getBlockX() + ", " + l.getBlockY() + ", " + l.getBlockZ(),
                     ChatColor.AQUA + "" + l.getWorld().getName());
@@ -75,6 +59,17 @@ public class CrateLocationFrame extends BaseFrame {
             this.setItem(index, item);
             index++;
         }
+    }
+
+    @Override
+    public void onItemClick(InventoryClickEvent e, GUIItem clicked) {
+        if (clicked == null) return;
+        try {
+            clicked.invokeClickHandler();
+        } catch (Exception ex) {
+            plugin.getLogger().log(java.util.logging.Level.WARNING, "Error handling crate location click", ex);
+        }
+        e.setCancelled(true);
     }
 
 }

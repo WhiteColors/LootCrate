@@ -2,8 +2,7 @@ package lootcrate.gui.frames.animations;
 
 import lootcrate.LootCrate;
 import lootcrate.enums.CustomizationOption;
-import lootcrate.gui.events.custom.GUIItemClickEvent;
-import lootcrate.gui.frames.types.AnimatedFrame;
+import lootcrate.gui.builder.DynamicAnimatedFrame;
 import lootcrate.gui.items.GUIItem;
 import lootcrate.managers.CrateManager;
 import lootcrate.managers.CustomizationManager;
@@ -13,17 +12,15 @@ import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryClickEvent;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
-public class CrateRemovingItemAnimationFrame extends AnimatedFrame implements Listener {
+public class CrateRemovingItemAnimationFrame extends DynamicAnimatedFrame {
 
     private Material fillMaterial = Material.RED_STAINED_GLASS_PANE;
-    private final LootCrate plugin;
     private final Crate crate;
     private final World originWorld;
     private long rewardSpeed = 3;
@@ -34,8 +31,6 @@ public class CrateRemovingItemAnimationFrame extends AnimatedFrame implements Li
 
     public CrateRemovingItemAnimationFrame(LootCrate plugin, Player p, Crate crate) {
         super(plugin, p, crate.getName());
-
-        this.plugin = plugin;
         this.crate = crate;
         this.originWorld = p.getWorld();
         this.customizationManager = plugin.getManager(CustomizationManager.class);
@@ -43,19 +38,12 @@ public class CrateRemovingItemAnimationFrame extends AnimatedFrame implements Li
         this.fillMaterial = customizationManager.parseMaterial(CustomizationOption.REMOVING_ANIMATION_FILLER_MATERIAL);
 
         generateFrame();
-        registerItems();
-        registerFrame();
         initList();
     }
 
     @Override
     public void generateFrame() {
         initLineup();
-    }
-
-    @Override
-    public void unregisterFrame() {
-        GUIItemClickEvent.getHandlerList().unregister(this);
     }
 
     /**
@@ -72,7 +60,7 @@ public class CrateRemovingItemAnimationFrame extends AnimatedFrame implements Li
             @Override
             public void run() {
                 if (finalCount == 0) {
-                    closeFrame(player, getAnimatedFrame());
+                    close();
                     Bukkit.getScheduler().cancelTask(taskID);
                 }
                 finalCount--;
@@ -154,20 +142,8 @@ public class CrateRemovingItemAnimationFrame extends AnimatedFrame implements Li
         }
     }
 
-    @EventHandler
-    public void onGUIItemClick(GUIItemClickEvent e) {
-        if (!e.sameFrame(this))
-            return;
+    @Override
+    public void onItemClick(InventoryClickEvent e, GUIItem clicked) {
         e.setCancelled(true);
-    }
-
-    @Override
-    public void nextPage() {
-
-    }
-
-    @Override
-    public void previousPage() {
-
     }
 }

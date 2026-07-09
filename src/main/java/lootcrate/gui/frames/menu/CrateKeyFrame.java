@@ -1,47 +1,34 @@
 package lootcrate.gui.frames.menu;
 
 import lootcrate.LootCrate;
-import lootcrate.gui.events.custom.GUIItemClickEvent;
-import lootcrate.gui.frames.types.BaseFrame;
-import lootcrate.gui.frames.types.InputAllowed;
+import lootcrate.gui.builder.DynamicFrame;
 import lootcrate.gui.items.GUIItem;
-import lootcrate.managers.CacheManager;
+import lootcrate.managers.CrateRepository;
 import lootcrate.objects.Crate;
 import lootcrate.objects.CrateKey;
 import lootcrate.utils.ObjUtils;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.ItemStack;
 
-public class CrateKeyFrame extends BaseFrame implements Listener, InputAllowed {
-
-    private final LootCrate plugin;
+public class CrateKeyFrame extends DynamicFrame {
     private final Crate crate;
 
     public CrateKeyFrame(LootCrate plugin, Player p, Crate crate) {
-        super(plugin, p, crate.getName());
-
-        this.plugin = plugin;
+        super(plugin, p, crate.getName(), 45);
         this.crate = crate;
+        this.inputAllowed = true;
 
-        registerFrame();
         generateFrame();
         generateNavigation();
-        registerItems();
     }
 
     @Override
     public void generateFrame() {
         fillBackground(Material.WHITE_STAINED_GLASS_PANE);
         fillOptions();
-    }
-
-    @Override
-    public void unregisterFrame() {
-        GUIItemClickEvent.getHandlerList().unregister(this);
     }
 
     // methods
@@ -58,17 +45,14 @@ public class CrateKeyFrame extends BaseFrame implements Listener, InputAllowed {
 
     // events
 
-    @EventHandler
-    public void onGUIItemClick(GUIItemClickEvent e) {
-        Player p = e.getPlayer();
+    @Override
+    public void onItemClick(InventoryClickEvent e, GUIItem clicked) {
+        Player p = (Player) e.getWhoClicked();
 
-        if (!e.sameFrame(this))
+        if (e.getSlot() == 31)
             return;
 
-        if (e.getClickEvent().getSlot() == 31)
-            return;
-
-        if (e.getClickEvent().getSlot() == 13) {
+        if (e.getSlot() == 13) {
             ItemStack key = ObjUtils.assignCrateToKey(plugin, crate);
             if(key != null){
                 p.getInventory().addItem(key);
@@ -76,14 +60,15 @@ public class CrateKeyFrame extends BaseFrame implements Listener, InputAllowed {
             return;
         }
 
-        ItemStack item = e.getItem().getItemStack();
+        if (clicked == null) return;
+        ItemStack item = clicked.getItemStack();
 
         switch (item.getType()) {
             case LIME_DYE:
                 if (p.getOpenInventory().getTopInventory().getItem(31) == null)
                     return;
                 crate.setKey(new CrateKey(this.getInventory().getItem(31), false));
-                plugin.getManager(CacheManager.class).update(crate);
+                plugin.getManager(CrateRepository.class).update(crate);
                 this.closeFrame(p, this);
                 this.openFrame(p, new CrateKeyFrame(plugin, p, crate));
                 break;
@@ -99,12 +84,7 @@ public class CrateKeyFrame extends BaseFrame implements Listener, InputAllowed {
     }
 
     @Override
-    public void nextPage() {
-
-    }
-
-    @Override
-    public void previousPage() {
+    protected void onBackFromFirstPage() {
         this.closeFrame(player, this);
         this.openFrame(player, new CrateFrame(plugin, player, crate));
     }

@@ -1,36 +1,31 @@
 package lootcrate.gui.frames.creation.items;
 
 import lootcrate.LootCrate;
-import lootcrate.gui.events.custom.GUIItemClickEvent;
-import lootcrate.gui.frames.types.ExtendedFrame;
+import lootcrate.gui.builder.DynamicFrame;
 import lootcrate.gui.items.GUIItem;
-import lootcrate.managers.CacheManager;
+import lootcrate.managers.CrateRepository;
 import lootcrate.objects.Crate;
 import lootcrate.objects.CrateItem;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.ItemStack;
 
-public class CrateItemCreationFrame extends ExtendedFrame implements Listener {
-
-    private final LootCrate plugin;
+public class CrateItemCreationFrame extends DynamicFrame {
     private final Crate crate;
     private CrateItem crateItem;
 
     public CrateItemCreationFrame(LootCrate plugin, Player p, Crate crate, CrateItem item) {
-        super(plugin, p, "");
-
-        this.plugin = plugin;
+        // NOTE: preserves original (likely unintended) behavior where BaseFrame's Inventory
+        // was created with the empty title passed to super() before the subclass overwrote
+        // the `title` field - the field reassignment below never affected the already-created
+        // Inventory. Kept byte-for-byte behavior-identical rather than "fixing" it.
+        super(plugin, p, "", 54);
         this.crate = crate;
         this.crateItem = item;
-        this.title = ChatColor.GREEN + "" + crateItem.getId();
 
         generateFrame();
-        registerItems();
-        registerFrame();
     }
 
     @Override
@@ -38,13 +33,6 @@ public class CrateItemCreationFrame extends ExtendedFrame implements Listener {
         fillBackground(Material.WHITE_STAINED_GLASS_PANE);
         fillItems();
     }
-
-    @Override
-    public void unregisterFrame() {
-        GUIItemClickEvent.getHandlerList().unregister(this);
-    }
-
-
 
     private void fillItems()
     {
@@ -61,13 +49,12 @@ public class CrateItemCreationFrame extends ExtendedFrame implements Listener {
 
     // events
 
-    @EventHandler
-    public void onGUIItemClick(GUIItemClickEvent e) {
-        if (!e.sameFrame(this))
-            return;
+    @Override
+    public void onItemClick(InventoryClickEvent e, GUIItem clicked) {
+        if (clicked == null) return;
 
-        Player p = e.getPlayer();
-        ItemStack item = e.getItem().getItemStack();
+        Player p = (Player) e.getWhoClicked();
+        ItemStack item = clicked.getItemStack();
 
 
         if(item.getType() == Material.ITEM_FRAME)
@@ -110,7 +97,7 @@ public class CrateItemCreationFrame extends ExtendedFrame implements Listener {
             e.setCancelled(true);
             if(crateItem.getItem() != null) {
                 if (!crate.replaceItem(crateItem)) crate.addItem(crateItem);
-                plugin.getManager(CacheManager.class).update(crate);
+                plugin.getManager(CrateRepository.class).update(crate);
             }
             this.closeFrame(p, this);
             this.openFrame(p, new CrateItemFrame(plugin, p, crate));
@@ -120,21 +107,11 @@ public class CrateItemCreationFrame extends ExtendedFrame implements Listener {
             e.setCancelled(true);
             if(crate.getItem(crateItem.getId()) != null) {
                 crate.removeItem(crateItem);
-                plugin.getManager(CacheManager.class).update(crate);
+                plugin.getManager(CrateRepository.class).update(crate);
             }
             this.closeFrame(p, this);
             this.openFrame(p, new CrateItemFrame(plugin, p, crate));
         }
-
-    }
-
-    @Override
-    public void nextPage() {
-
-    }
-
-    @Override
-    public void previousPage() {
 
     }
 }

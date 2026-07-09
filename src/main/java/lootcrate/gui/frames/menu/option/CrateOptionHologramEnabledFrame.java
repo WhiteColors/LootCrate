@@ -3,10 +3,9 @@ package lootcrate.gui.frames.menu.option;
 import lootcrate.LootCrate;
 import lootcrate.enums.CrateOptionType;
 import lootcrate.enums.CustomizationOption;
-import lootcrate.gui.events.custom.GUIItemClickEvent;
-import lootcrate.gui.frames.types.BaseFrame;
+import lootcrate.gui.builder.DynamicFrame;
 import lootcrate.gui.items.GUIItem;
-import lootcrate.managers.CacheManager;
+import lootcrate.managers.CrateRepository;
 import lootcrate.managers.CustomizationManager;
 import lootcrate.managers.HologramManager;
 import lootcrate.objects.Crate;
@@ -15,15 +14,12 @@ import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.List;
 
-public class CrateOptionHologramEnabledFrame extends BaseFrame implements Listener {
-
-    private final LootCrate plugin;
+public class CrateOptionHologramEnabledFrame extends DynamicFrame {
     private final HologramManager hologramManager;
     private final Crate crate;
     private final GUIItem enabled;
@@ -31,34 +27,26 @@ public class CrateOptionHologramEnabledFrame extends BaseFrame implements Listen
     private List<Sound> soundList;
 
     public CrateOptionHologramEnabledFrame(LootCrate plugin, Player p, Crate crate) {
-        super(plugin, p, crate.getName());
-
-        this.plugin = plugin;
+        super(plugin, p, crate.getName(), 45);
         this.crate = crate;
+        CustomizationManager customization = plugin.getManager(CustomizationManager.class);
         enabled = new GUIItem(13, Material.NAME_TAG,
-                plugin.getManager(CustomizationManager.class).parseString(CustomizationOption.CRATE_HOLOGRAM_VISIBLE_NAME),
-                plugin.getManager(CustomizationManager.class).parseString(CustomizationOption.CRATE_HOLOGRAM_ENABLED));
+                customization.parseString(CustomizationOption.CRATE_HOLOGRAM_VISIBLE_NAME),
+                customization.parseString(CustomizationOption.CRATE_HOLOGRAM_ENABLED));
         disabled = new GUIItem(13, Material.NAME_TAG,
-                plugin.getManager(CustomizationManager.class).parseString(CustomizationOption.CRATE_HOLOGRAM_VISIBLE_NAME),
-                plugin.getManager(CustomizationManager.class).parseString(CustomizationOption.CRATE_HOLOGRAM_DISABLED));
+                customization.parseString(CustomizationOption.CRATE_HOLOGRAM_VISIBLE_NAME),
+                customization.parseString(CustomizationOption.CRATE_HOLOGRAM_DISABLED));
         this.enabled.setGlowing(true);
         this.hologramManager = plugin.getHoloManager();
 
-        registerFrame();
         generateFrame();
         generateNavigation();
-        registerItems();
     }
 
     @Override
     public void generateFrame() {
         fillBackground(Material.WHITE_STAINED_GLASS_PANE);
         fillOptions();
-    }
-
-    @Override
-    public void unregisterFrame() {
-        GUIItemClickEvent.getHandlerList().unregister(this);
     }
 
     // methods
@@ -83,31 +71,30 @@ public class CrateOptionHologramEnabledFrame extends BaseFrame implements Listen
         else
             this.setItem(13, disabled);
 
-        this.setItem(20, new GUIItem(20, Material.SLIME_BALL, plugin.getManager(CustomizationManager.class).parseString(CustomizationOption.CRATE_HOLOGRAM_ENABLE)));
-        this.setItem(24, new GUIItem(24, Material.FIRE_CHARGE, plugin.getManager(CustomizationManager.class).parseString(CustomizationOption.CRATE_HOLOGRAM_DISABLE)));
+        CustomizationManager customization = plugin.getManager(CustomizationManager.class);
+        this.setItem(20, new GUIItem(20, Material.SLIME_BALL, customization.parseString(CustomizationOption.CRATE_HOLOGRAM_ENABLE)));
+        this.setItem(24, new GUIItem(24, Material.FIRE_CHARGE, customization.parseString(CustomizationOption.CRATE_HOLOGRAM_DISABLE)));
     }
 
     // events
 
-    @EventHandler
-    public void onGUIItemClick(GUIItemClickEvent e) {
-        if (!e.sameFrame(this))
-            return;
+    @Override
+    public void onItemClick(InventoryClickEvent e, GUIItem clicked) {
+        if (clicked == null) return;
 
-        Player p = e.getPlayer();
-        ItemStack item = e.getItem().getItemStack();
+        ItemStack item = clicked.getItemStack();
 
         switch (item.getType()) {
             case SLIME_BALL:
                 crate.setOption(new CrateOption(CrateOptionType.HOLOGRAM_ENABLED, true));
-                plugin.getManager(CacheManager.class).update(crate);
-                plugin.getHoloManager().reload();
+                plugin.getManager(CrateRepository.class).update(crate);
+                plugin.getHoloManager().reloadForCrate(crate);
                 fillOptions();
                 break;
             case FIRE_CHARGE:
                 crate.setOption(new CrateOption(CrateOptionType.HOLOGRAM_ENABLED, false));
-                plugin.getManager(CacheManager.class).update(crate);
-                plugin.getHoloManager().reload();
+                plugin.getManager(CrateRepository.class).update(crate);
+                plugin.getHoloManager().reloadForCrate(crate);
                 fillOptions();
                 break;
             default:
@@ -115,11 +102,6 @@ public class CrateOptionHologramEnabledFrame extends BaseFrame implements Listen
         }
 
         e.setCancelled(true);
-    }
-
-    @Override
-    public void nextPage() {
-
     }
 
     @Override
