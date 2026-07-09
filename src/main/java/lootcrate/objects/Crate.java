@@ -2,7 +2,7 @@ package lootcrate.objects;
 
 import lootcrate.LootCrate;
 import lootcrate.enums.CrateOptionType;
-import lootcrate.managers.CacheManager;
+import lootcrate.managers.CrateRepository;
 import lootcrate.utils.ObjUtils;
 import org.bukkit.ChatColor;
 import org.bukkit.Bukkit;
@@ -21,8 +21,15 @@ public class Crate implements ConfigurationSerializable {
     private List<CrateItem> items;
     private Map<CrateOptionType, Object> options;
 
+    /**
+     * id is intentionally left at its default (0) here, not assigned randomly: it used to
+     * be a random 3-digit number (ObjUtils.randomID(3)) with no collision guarantee. A new
+     * crate's real id is now assigned by the caller via
+     * CrateRepository.nextCrateId() (a strictly-incrementing counter derived from the
+     * cache) right after construction, before the crate is registered anywhere - 0 is
+     * never a valid assigned id in that scheme, so an un-set id is easy to spot.
+     */
     public Crate(String name, CrateKey key, List<CrateItem> items, Map<CrateOptionType, Object> options) {
-        this.setId(ObjUtils.randomID(3));
         this.setName(name);
         this.setKey(key);
         if (items != null)
@@ -37,7 +44,6 @@ public class Crate implements ConfigurationSerializable {
     }
 
     public Crate(String name) {
-        this.setId(ObjUtils.randomID(3));
         this.setName(name);
         this.setKey(null);
         this.setItems(new ArrayList<CrateItem>());
@@ -67,15 +73,15 @@ public class Crate implements ConfigurationSerializable {
         // TODO remove
         // Old Version Support - will be removed in update after
         if (convert) {
-            plugin.getManager(CacheManager.class).remove(this);
-            plugin.getManager(CacheManager.class).update(this);
+            plugin.getManager(CrateRepository.class).remove(this);
+            plugin.getManager(CrateRepository.class).update(this);
             Bukkit.getConsoleSender().sendMessage(ChatColor.YELLOW + "LOOTCRATE " + ChatColor.WHITE
                     + "Crates.yml file has been converted to fit to new version. You must remake each Crate's keys");
         }
     }
 
-    private int calculateChances() {
-        int chance = 0;
+    private double calculateChances() {
+        double chance = 0;
         for (CrateItem item : getItems()) {
             chance += item.getChance();
         }
@@ -131,16 +137,16 @@ public class Crate implements ConfigurationSerializable {
     }
 
     public boolean replaceItem(CrateItem item) {
-        for (CrateItem item2 : getItems()) {
-            if (item2.getId() == item.getId()) {
-                item2 = item;
+        for (int i = 0; i < getItems().size(); i++) {
+            if (getItems().get(i).getId() == item.getId()) {
+                getItems().set(i, item);
                 return true;
             }
         }
         return false;
     }
 
-    public int getChanceCount() {
+    public double getChanceCount() {
         return calculateChances();
     }
 
