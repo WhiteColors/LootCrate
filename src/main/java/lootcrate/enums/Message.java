@@ -58,6 +58,7 @@ public enum Message {
     MESSAGE_COMMAND_USAGE("message-command-usage"),
     LOOTCRATE_OPEN("lootcrate-open"),
     LOOTCRATE_COOLDOWN_IN_EFFECT("lootcrate-cooldown-in-effect"),
+    LOOTCRATE_HAS_NO_ITEMS("lootcrate-has-no-items"),
     LOOTCRATE_INCORRECT_KEY("lootcrate-wrong-key"),
     LOOTCRATE_WORLD_CHANGED("lootcrate-world-changed"),
 

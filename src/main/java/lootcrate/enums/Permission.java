@@ -16,9 +16,13 @@ public enum Permission {
     COMMAND_LOOTCRATE_DISPLAYCHANCES("lootcrate.command.lootcrate.displaychances"),
     COMMAND_LOOTCRATE_VERSION("lootcrate.command.lootcrate.version"),
     COMMAND_LOOTCRATE_GUI("lootcrate.command.lootcrate.gui"),
-    COMMAND_LOOTCRATE_PREVIEW("lootcate.command.lootcrate.preview"),
+    COMMAND_LOOTCRATE_PREVIEW("lootcrate.command.lootcrate.preview"),
     COMMAND_LOOTCRATE_CLAIM("lootcrate.command.lootcrate.claim"),
     COMMAND_LOOTCRATE_ADMIN("lootcrate.command.*"),
+    // LOOTCRATE_COOLDOWN/LOOTCRATE_INTERACT are key PREFIXES, not standalone permission
+    // nodes: CommandUtils appends the crate id (e.g. getKey() + "5" -> "lootcrate.cooldown.5").
+    // Granting the bare prefix (ending in ".") does nothing for a specific crate - use the
+    // matching *_ADMIN wildcard, or the prefix + a crate id, to grant per-crate access.
     LOOTCRATE_COOLDOWN("lootcrate.cooldown."),
     LOOTCRATE_COOLDOWN_ADMIN("lootcrate.cooldown.*"),
     LOOTCRATE_INTERACT("lootcrate.interact."),

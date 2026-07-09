@@ -1,5 +1,6 @@
 package lootcrate.objects;
 
+import java.util.Map;
 import java.util.NavigableMap;
 import java.util.Random;
 import java.util.TreeMap;
@@ -25,8 +26,14 @@ public class RandomCollection<E> {
         return this;
     }
 
+    /**
+     * Returns a random item weighted by the added chances, or null if no item
+     * with a positive weight was ever added (e.g. an empty or all-zero-chance crate).
+     */
     public CrateItem next() {
+        if (map.isEmpty()) return null;
         double value = random.nextDouble() * total;
-        return map.higherEntry(value).getValue();
+        Map.Entry<Double, CrateItem> entry = map.higherEntry(value);
+        return entry != null ? entry.getValue() : map.lastEntry().getValue();
     }
 }

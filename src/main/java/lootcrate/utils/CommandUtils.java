@@ -43,11 +43,11 @@ public class CommandUtils {
         }
     }
 
-    public static double tryParseDouble(String text) {
+    public static Double tryParseDouble(String text) {
         try {
             return Double.parseDouble(text);
         } catch (NumberFormatException e) {
-            return 0.0;
+            return null;
         }
     }
 

@@ -325,6 +325,10 @@ messages:
   # {crate_name} - Name of crate
   # {time} - Time left in seconds (e.g 1.3)
 
+  #Used when a player tries to open a crate that has no items configured
+  lootcrate-has-no-items: "&cThe LootCrate &e{crate_name}&c has no items configured yet."
+  # {crate_name} - Name of crate
+
   #Change crate name message
   lootcrate-change-crate-name: "&6Enter the new name for your crate.\n&7Type '&ccancel&7' to cancel."
 

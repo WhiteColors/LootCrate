@@ -66,11 +66,19 @@ public class ItemUtils {
         return item;
     }
 
-    public static int getIDFromItem(LootCrate plugin, ItemStack item)
+    /**
+     * Returns the crate id stored on this item, or null if the item has no
+     * lootcrate-crate-id tag (e.g. an unrelated item clicked in a crate GUI).
+     * Previously returned a raw int and NPE'd via auto-unboxing when the tag was absent -
+     * every other PDC reader here (isKey, doKeysMatch) already checked has() first.
+     */
+    public static Integer getIDFromItem(LootCrate plugin, ItemStack item)
     {
         ItemMeta meta = getOrCreateItemMeta(item);
         PersistentDataContainer container = meta.getPersistentDataContainer();
         NamespacedKey key = new NamespacedKey(plugin, "lootcrate-crate-id");
+        if (!container.has(key, PersistentDataType.INTEGER))
+            return null;
         return container.get(key, PersistentDataType.INTEGER);
     }
 
