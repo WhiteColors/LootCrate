@@ -20,10 +20,18 @@ public class Cooldown implements ConfigurationSerializable {
     }
 
     public Cooldown(Map<String, Object> data) {
-        this.uuid = UUID.fromString((String) data.get("uuid"));
-        this.crateId = (int) data.get("crateId");
-        this.lastOpenTimeMils = (long) data.get("lastOpenTimeMils");
-        this.cooldownTime = (int) data.get("cooldownTime");
+        Object rawUuid = data.get("uuid");
+        Object rawCrateId = data.get("crateId");
+        Object rawLastOpenTime = data.get("lastOpenTimeMils");
+        Object rawCooldownTime = data.get("cooldownTime");
+        if (!(rawUuid instanceof String) || !(rawCrateId instanceof Number)
+                || !(rawLastOpenTime instanceof Number) || !(rawCooldownTime instanceof Number))
+            throw new IllegalArgumentException("cooldown entry missing/wrong-typed field(s): " + data);
+
+        this.uuid = UUID.fromString((String) rawUuid);
+        this.crateId = ((Number) rawCrateId).intValue();
+        this.lastOpenTimeMils = ((Number) rawLastOpenTime).longValue();
+        this.cooldownTime = ((Number) rawCooldownTime).intValue();
     }
 
     public UUID getUuid() {
