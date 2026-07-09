@@ -15,23 +15,17 @@ import java.net.URL;
 import java.net.URLConnection;
 
 public class UpdateManager extends BasicManager {
-    private final OptionManager optionManager;
     private final TaskScheduler taskScheduler;
-    private int project = 0;
+    private final int project;
     private URL checkURL;
-    private String newVersion = "";
-    private String upToDateVersion = "";
 
-    /**
-     * Constructor for CrateManager
-     *
-     * @param plugin An instance of the plugin
-     */
+    /** Latest version string fetched from Spigot; null until the first async check completes. */
+    private volatile String newVersion;
+    private volatile boolean updateAvailable = false;
+
     public UpdateManager(LootCrate plugin, OptionManager optionManager, TaskScheduler taskScheduler) {
         super(plugin);
-        this.optionManager = optionManager;
         this.taskScheduler = taskScheduler;
-        this.newVersion = plugin.getDescription().getVersion();
         this.project = 87046;
         try {
             this.checkURL = new URL("https://api.spigotmc.org/legacy/update.php?resource=" + getProjectID());
@@ -52,51 +46,72 @@ public class UpdateManager extends BasicManager {
     }
 
     public String getNewVersion() {
-        taskScheduler.runTaskAsynchronously(() -> {
-            URLConnection con;
-            try {
-                con = checkURL.openConnection();
-                newVersion = new BufferedReader(new InputStreamReader(con.getInputStream())).readLine();
-            } catch (IOException e) {
-                // TODO Auto-generated catch block
-                e.printStackTrace();
-            }
-        });
-        if (newVersion != null)
-            return newVersion;
-        return "None";
+        return newVersion != null ? newVersion : "None";
     }
 
-    public boolean checkForUpdates() {
-        URLConnection con = null;
-        try {
-            con = checkURL.openConnection();
-        } catch (IOException e) {
-            // TODO Auto-generated catch block
-            e.printStackTrace();
-        }
-        try {
-            this.newVersion = new BufferedReader(new InputStreamReader(con.getInputStream())).readLine();
-        } catch (IOException e) {
-            // TODO Auto-generated catch block
-            e.printStackTrace();
-        }
+    /**
+     * True once a background check has found a version newer than the running one.
+     * Never blocks: reads the result of the last completed async check.
+     */
+    public boolean isUpdateAvailable() {
+        return updateAvailable;
+    }
 
-        if(Integer.valueOf(this.getPlugin().getDescription().getVersion().replace(".", "")) < Integer
-                .valueOf(newVersion.replace(".", "")))
-        {
-            this.upToDateVersion = newVersion;
-            return true;
+    /**
+     * Kicks off an async version check against the Spigot API; refreshes
+     * {@link #isUpdateAvailable()}/{@link #getNewVersion()} when it completes.
+     * Never touches the network on the calling thread.
+     */
+    public void refreshUpdateStatus() {
+        if (checkURL == null) return;
+        taskScheduler.runTaskAsynchronously(() -> {
+            try {
+                URLConnection con = checkURL.openConnection();
+                con.setConnectTimeout(5000);
+                con.setReadTimeout(5000);
+                String latest;
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(con.getInputStream()))) {
+                    latest = reader.readLine();
+                }
+                if (latest != null) {
+                    newVersion = latest;
+                    updateAvailable = isNewer(latest, this.getPlugin().getDescription().getVersion());
+                }
+            } catch (IOException e) {
+                this.getPlugin().getLogger().warning("Could not check for updates: " + e.getMessage());
+            }
+        });
+    }
+
+    /**
+     * Compares two "x.y.z" version strings segment by segment (numeric, not
+     * digit-concatenation - "1.0" must beat "0.11.7" and "0.9" must not beat "0.11.7").
+     */
+    static boolean isNewer(String remote, String current) {
+        String[] remoteParts = remote.split("\\.");
+        String[] currentParts = current.split("\\.");
+        int length = Math.max(remoteParts.length, currentParts.length);
+        for (int i = 0; i < length; i++) {
+            int remotePart = part(remoteParts, i);
+            int currentPart = part(currentParts, i);
+            if (remotePart != currentPart)
+                return remotePart > currentPart;
         }
-        else
-        {
-            return false;
+        return false;
+    }
+
+    private static int part(String[] parts, int index) {
+        if (index >= parts.length) return 0;
+        try {
+            return Integer.parseInt(parts[index].replaceAll("[^0-9]", ""));
+        } catch (NumberFormatException e) {
+            return 0;
         }
     }
 
     public void sendNotificationCommandSender(CommandSender p) {
         p.sendMessage(ChatColor.YELLOW + "Running " + this.getPlugin().getName() + " v" + this.getPlugin().getDescription().getVersion());
-        if (checkForUpdates()) {
+        if (isUpdateAvailable()) {
             p.sendMessage(ChatColor.RED + "New update found! (v" + getNewVersion() + ").");
             p.sendMessage(ChatColor.RED + "Download @ " + getResourceURL());
         }
@@ -104,7 +119,7 @@ public class UpdateManager extends BasicManager {
 
     public void sendNotificationPlayer(Player p) {
         p.sendMessage(ChatColor.YELLOW + "Running " + this.getPlugin().getName() + " v" + this.getPlugin().getDescription().getVersion());
-        if (checkForUpdates()) {
+        if (isUpdateAvailable()) {
             p.sendMessage(ChatColor.RED + "New update found! (v" + getNewVersion() + ").");
             p.sendMessage(ChatColor.RED + "Download @ " + getResourceURL());
         }
@@ -112,7 +127,7 @@ public class UpdateManager extends BasicManager {
 
     @Override
     public void enable() {
-
+        refreshUpdateStatus();
     }
 
     @Override

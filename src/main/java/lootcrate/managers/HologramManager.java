@@ -15,23 +15,27 @@ import org.bukkit.Location;
 import org.bukkit.block.Block;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class HologramManager extends BasicManager implements Manager {
     private final OptionManager optionManager;
-    private final LocationManager locationManager;
-    private List<Hologram> holograms;
+    private final CrateRepository crateRepository;
+    /** Hologram per crate location, so a single crate's holograms can be rebuilt
+     *  without destroying and recreating every other crate's hologram on the server. */
+    private Map<Location, Hologram> holograms;
 
     /**
      * Constructor for HolographicDisplaysManager
      *
      * @param plugin An instance of the plugin
      */
-    public HologramManager(LootCrate plugin, OptionManager optionManager, LocationManager locationManager) {
+    public HologramManager(LootCrate plugin, OptionManager optionManager, CrateRepository crateRepository) {
         super(plugin);
         this.optionManager = optionManager;
-        this.locationManager = locationManager;
-        this.holograms = new ArrayList<>();
+        this.crateRepository = crateRepository;
+        this.holograms = new HashMap<>();
     }
 
     public void createHologram(Block block, Crate crate) {
@@ -46,27 +50,60 @@ public class HologramManager extends BasicManager implements Manager {
                     crate.getName().replace("{crate_id}", "" + crate.getId())));
         }
         Hologram hologram = DHAPI.createHologram(ObjUtils.getRandomString(5), block.getLocation().clone().add(xOffset, yOffset, zOffset), false, lines);
-        holograms.add(hologram);
+        holograms.put(block.getLocation(), hologram);
     }
 
+    /** Destroys and recreates every hologram for every crate location. */
     public void reload() {
-
-        for (Hologram holo : holograms)
+        for (Hologram holo : holograms.values())
             holo.delete();
-        for (Location l : locationManager.getLocationList().keySet()) {
-            if (l == null)
-                continue;
-            if (l.getWorld() == null)
-                continue;
-            if (l.getBlock() == null)
-                continue;
-            Crate crate = locationManager.getLocationList().get(l);
-            if (crate == null)
-                continue;
-            if ((boolean) crate.getOption(CrateOptionType.HOLOGRAM_ENABLED).getValue())
-                createHologram(l.getBlock(), crate);
-        }
+        holograms.clear();
+        for (Location l : crateRepository.getLocationList().keySet())
+            rebuildAt(l);
+    }
 
+    /**
+     * Rebuilds only the holograms at this crate's current locations, instead of the full
+     * delete-everything-then-recreate-everything reload(). Used when a single crate's
+     * hologram-affecting option changes (enabled/lines/offsets), which previously
+     * triggered a full-server hologram rebuild for an unrelated change.
+     */
+    public void reloadForCrate(Crate crate) {
+        for (Location l : crateRepository.getCrateLocations(crate))
+            rebuildAt(l);
+    }
+
+    /**
+     * Rebuilds (or creates) the hologram at a single location - the location's crate is
+     * looked up fresh from the repository, so this reflects whatever crate/location
+     * mapping is current. Used after a "/lootcrate set" on one location.
+     */
+    public void refreshLocation(Location l) {
+        rebuildAt(l);
+    }
+
+    /**
+     * Removes the hologram at a location without recreating one - used when a location
+     * stops being a crate (unset, or the crate itself was deleted) so the leftover
+     * hologram doesn't linger until the next full reload().
+     */
+    public void removeHologramAt(Location l) {
+        Hologram existing = holograms.remove(l);
+        if (existing != null)
+            existing.delete();
+    }
+
+    private void rebuildAt(Location l) {
+        if (l == null || l.getWorld() == null || l.getBlock() == null)
+            return;
+        Hologram existing = holograms.remove(l);
+        if (existing != null)
+            existing.delete();
+        Crate crate = crateRepository.getLocationList().get(l);
+        if (crate == null)
+            return;
+        if ((boolean) crate.getOption(CrateOptionType.HOLOGRAM_ENABLED).getValue())
+            createHologram(l.getBlock(), crate);
     }
 
     @Override
@@ -76,7 +113,7 @@ public class HologramManager extends BasicManager implements Manager {
 
     @Override
     public void disable() {
-        for (Hologram holo : holograms)
+        for (Hologram holo : holograms.values())
             holo.delete();
     }
 }
