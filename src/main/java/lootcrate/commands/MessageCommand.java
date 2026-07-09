@@ -16,13 +16,24 @@ import java.util.List;
 public class MessageCommand extends Command {
 
     private final LootCrate plugin;
-    private final String[] args;
-    private final CommandSender sender;
+    private String[] args;
+    private CommandSender sender;
 
-    public MessageCommand(LootCrate plugin, String[] args, CommandSender sender) {
+    public MessageCommand(LootCrate plugin) {
         this.plugin = plugin;
-        this.args = args;
+    }
+
+    /** Reused across executions/tab-completes by CommandManager instead of allocating per call. */
+    public void execute(CommandSender sender, String[] args) {
         this.sender = sender;
+        this.args = args;
+        executeCommand();
+    }
+
+    public List<String> tabComplete(CommandSender sender, String[] args) {
+        this.sender = sender;
+        this.args = args;
+        return runTabComplete();
     }
 
     @Override
