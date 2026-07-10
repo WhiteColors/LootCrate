@@ -3,7 +3,7 @@
    <modelVersion>4.0.0</modelVersion>
    <groupId>com.tompkins-development.spigot</groupId>
    <artifactId>LootCrate</artifactId>
-   <version>0.11.7</version>
+   <version>0.12.0</version>
    <name>LootCrate</name>
    <description>A plugin to add lootcrates</description>
    <pluginRepositories>
@@ -38,7 +38,7 @@
       <dependency>
          <groupId>junit</groupId>
          <artifactId>junit</artifactId>
-         <version>4.12</version>
+         <version>4.13.2</version>
          <type>jar</type>
          <scope>test</scope>
       </dependency>
@@ -85,19 +85,15 @@
          <plugin>
             <groupId>org.apache.maven.plugins</groupId>
             <artifactId>maven-compiler-plugin</artifactId>
-            <version>2.3.2</version>
+            <version>3.13.0</version>
             <configuration>
-               <source>16</source>
-               <target>16</target>
+               <release>16</release>
             </configuration>
          </plugin>
          <plugin>
             <groupId>org.apache.maven.plugins</groupId>
             <artifactId>maven-jar-plugin</artifactId>
-            <version>2.3.1</version>
-<!--            <configuration>-->
-<!--               <outputDirectory>F:\Spigot Test Servers\1.20.4\plugins</outputDirectory>-->
-<!--            </configuration>-->
+            <version>3.4.1</version>
          </plugin>
          <plugin>
             <groupId>org.apache.maven.plugins</groupId>
@@ -108,8 +104,9 @@
                <relocations>
                   <relocation>
                      <pattern>org.bstats</pattern>
-                     <!-- Replace this with your package! -->
-                     <shadedPattern>lootcrate</shadedPattern>
+                     <!-- Namespaced under lootcrate.libs so it can't collide with the
+                          plugin's own lootcrate.* packages. -->
+                     <shadedPattern>lootcrate.libs.bstats</shadedPattern>
                   </relocation>
                </relocations>
             </configuration>
@@ -124,4 +121,25 @@
          </plugin>
       </plugins>
    </build>
+   <profiles>
+      <!--
+        Local dev convenience: copies the built jar straight into this machine's test
+        server so `mvn -P local-server package` drops it in without a manual copy step.
+        Not active by default - the plain `package` goal stays portable across machines/CI.
+      -->
+      <profile>
+         <id>local-server</id>
+         <build>
+            <plugins>
+               <plugin>
+                  <groupId>org.apache.maven.plugins</groupId>
+                  <artifactId>maven-jar-plugin</artifactId>
+                  <configuration>
+                     <outputDirectory>C:\Users\axelc\OneDrive\Documents\LootCrate\Serveur\plugins</outputDirectory>
+                  </configuration>
+               </plugin>
+            </plugins>
+         </build>
+      </profile>
+   </profiles>
 </project>
